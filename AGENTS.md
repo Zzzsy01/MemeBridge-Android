@@ -350,3 +350,7 @@ Android/data/com.ohmymeme.app/
 - 长按拖拽发送（相册式）：`MemeGridAdapter` 长按卡片直接回调 `onDragStart` → `MainActivity.startGlobalDrag`：`materializeDragFile`（SAF 先 `stor.copyTo(cacheDir)` 物化，统一临时文件路径）→ `FileProvider.getUriForFile` → `ClipData.newUri` → `itemView.startDragAndDrop(DRAG_FLAG_GLOBAL or DRAG_FLAG_GLOBAL_URI_READ)` 跨应用拖入微信/QQ，同时 `recordUse`；`ACTION_DRAG_ENDED` 且未被接收（`!e.result`）时回调 `onDragFailed` 弹原右键菜单兜底；卡片右上角 `btn_meme_menu`（「⋯」）点击回调 `onMenuClick` 打开 `showMemeMenu`；鸿蒙/Huawei 上悬浮窗无法发起全局拖拽，必须由 Activity 内视图发起；跨应用拖拽需真机验证（接收方是否支持图片拖放，失败有菜单兜底）
 - 云端直接使用（`cloud_direct`，默认开）：`MainActivity.startCloudDirect` 先用清单缓存合并渲染云行，后台刷新清单并预取/补传缩略图；点击云卡片 `downloadCloudMeme` 校验后入库并补标签/分组/收藏，经 `wipeDownloadingMask` 退场后刷新并自动分享
 - 从手机QQ缓存导入（Shizuku）：导入菜单第三项从占位 Toast 改为完整链路 —— Shizuku 权限三态（`ShizukuBridge`）→ 扫描候选根（`QqCacheImporter.scan`，QQ_Favorite/chatpic/表情缓存，跳过 `.nomedia`）→ 目录/文件双栏可视化勾选（`dialog_qq_import.xml`：搜索、全选/清空、目录已选计数）→「导入」入表情库或「转存到…」SAF 写入用户所选目录，进度复用共享 `SyncProgressDialog`
+
+## MemeBridge 的开发入口
+
+应用 ID 为 `io.github.zzzsy01.memebridge`。以 `CONTRIBUTING.md` 的独立签名配置和 `docs/ARCHITECTURE.md` 的分支增量为准。系统分享走 `ShareImportActivity`，相册导出走 MediaStore。修改后运行构建、Lint 与单测，并按 `docs/COMPATIBILITY.md` 验证真实客户端。上文的上游地址保留用于对照。

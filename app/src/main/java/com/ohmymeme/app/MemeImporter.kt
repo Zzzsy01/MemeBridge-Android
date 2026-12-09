@@ -3,6 +3,8 @@ package com.ohmymeme.app
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 
 object MemeImporter {
 
@@ -14,46 +16,60 @@ object MemeImporter {
 
     enum class ImportOutcome { IMPORTED, DUPLICATE, OVER_LIMIT, INVALID, FAILED }
 
-    data class ImportResult(val imported: Int, val rejected: Int, val errors: List<String>)
+    data class ImportResult(
+        val imported: Int,
+        val rejected: Int,
+        val errors: List<String>,
+        val duplicates: Int = 0
+    ) {
+        fun summary(context: Context): String = buildString {
+            append(context.getString(R.string.import_done, imported))
+            if (duplicates > 0) append(context.getString(R.string.import_duplicates, duplicates))
+            if (rejected > 0) append(context.getString(R.string.import_rejected, rejected))
+            if (errors.isNotEmpty()) append(context.getString(R.string.import_errors, errors.size))
+        }
+    }
 
     fun importUris(context: Context, uris: List<Uri>): ImportResult {
         var imported = 0
         var rejected = 0
+        var duplicates = 0
         val errors = mutableListOf<String>()
         for (uri in uris) {
             val originalName = queryDisplayName(context, uri) ?: "未命名"
             try {
-                val srcExt = detectExtFromUri(context, uri)
-                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: continue
-                when (importBytes(context, bytes, originalName, srcExt)) {
+                val stream = checkNotNull(context.contentResolver.openInputStream(uri))
+                val bytes = stream.use { readBounded(it) }
+                val result = if (bytes == null) ImportOutcome.OVER_LIMIT
+                    else importBytes(context, bytes, originalName)
+                when (result) {
                     ImportOutcome.IMPORTED -> imported++
-                    ImportOutcome.DUPLICATE,
+                    ImportOutcome.DUPLICATE -> duplicates++
                     ImportOutcome.OVER_LIMIT,
                     ImportOutcome.INVALID -> rejected++
                     ImportOutcome.FAILED -> errors.add(originalName)
                 }
             } catch (e: Exception) {
-                android.util.Log.w(TAG, "import failed for $uri: $e")
+                android.util.Log.w(TAG, "import failed: ${e.javaClass.simpleName}")
                 errors.add(originalName)
             }
         }
         android.util.Log.d(TAG, "import finished, imported=$imported rejected=$rejected errors=${errors.size}")
-        return ImportResult(imported, rejected, errors)
+        return ImportResult(imported, rejected, errors, duplicates)
     }
 
     /**
      * 把内存字节按哈希去重后入库（LAN 推送/接收复用）。
      * 隐写 GIF 还原、可解码校验、大小/分辨率上限均在此处执行，与桌面端一致。
      */
+    @Synchronized
     fun importBytes(
         context: Context,
         bytes: ByteArray,
         originalName: String,
         srcExt: String? = null
     ): ImportOutcome {
-        val db = MemeDb.get(context)
-        val cacheDir = StoragePaths.cacheDir(context)
+        if (bytes.size > MAX_BYTES) return ImportOutcome.OVER_LIMIT
         val ext = srcExt ?: detectExt(bytes) ?: ".png"
 
         // 隐写 GIF：解码还原原图后只导入还原结果（fromStego=1），GIF 本身不入库，与桌面端一致
@@ -91,11 +107,12 @@ object MemeImporter {
         }
 
         val fhash = FileUtils.sha256(java.io.ByteArrayInputStream(payload))
+        val db = MemeDb.get(context)
         if (db.getByHash(fhash) != null) return ImportOutcome.DUPLICATE
-        val mime = "image/${realExt.substring(1)}"
-        val dst = cacheDir.createFile("${fhash.substring(0, 16)}$realExt", mime)
+        val mime = if (realExt == ".jpg") "image/jpeg" else "image/${realExt.substring(1)}"
+        val dst = StoragePaths.cacheDir(context).createFile("${fhash.substring(0, 16)}$realExt", mime)
         dst.writeBytes(payload)
-        db.addMeme(
+        val id = db.addMeme(
             filename = dst.name,
             fileHash = fhash,
             width = dims.first,
@@ -105,6 +122,9 @@ object MemeImporter {
             originalName = originalName.substringBeforeLast('.'),
             fromStego = fromStego
         )
+        if (id == -1L) {
+            return if (db.getByHash(fhash) != null) ImportOutcome.DUPLICATE else ImportOutcome.FAILED
+        }
         android.util.Log.d(TAG, "imported ${dst.name}")
         return ImportOutcome.IMPORTED
     }
@@ -145,17 +165,14 @@ object MemeImporter {
         }
     }
 
-    private fun detectExtFromUri(context: Context, uri: Uri): String? {
-        return try {
-            context.contentResolver.openInputStream(uri)?.use { stream ->
-                val head = ByteArray(16)
-                val n = stream.read(head)
-                if (n <= 0) return@use null
-                val ext = FileUtils.detectExt(head.copyOf(n))
-                if (ext.isNotEmpty()) ext else null
-            }
-        } catch (e: Exception) {
-            null
+    private fun readBounded(stream: InputStream): ByteArray? {
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        val output = ByteArrayOutputStream()
+        while (true) {
+            val count = stream.read(buffer)
+            if (count < 0) return output.toByteArray()
+            if (output.size() + count > MAX_BYTES) return null
+            output.write(buffer, 0, count)
         }
     }
 }

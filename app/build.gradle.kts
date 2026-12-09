@@ -1,6 +1,6 @@
 import java.util.Properties
 
-val appVersionName = "0.7.0"
+val appVersionName = "0.1.0-alpha.1"
 
 val keystoreProps = Properties().apply {
     val f = rootProject.file("keystore.properties")
@@ -20,7 +20,7 @@ android {
     }
 
     signingConfigs {
-        create("shared") {
+        create("release") {
             storeFile = signProp("KEYSTORE_PATH")?.let { rootProject.file(it) }
             storePassword = signProp("KEYSTORE_STORE_PASSWORD")
             keyAlias = signProp("KEYSTORE_KEY_ALIAS")
@@ -29,55 +29,28 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.ohmymeme.app"
+        applicationId = "io.github.zzzsy01.memebridge"
         minSdk = 28
         targetSdk = 36
-        versionCode = 15
+        versionCode = 1
         versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
-        debug {
-            signingConfig = signingConfigs.getByName("shared")
-        }
         release {
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("shared")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
-    }
-}
-
-androidComponents {
-    onVariants(selector().withBuildType("release")) { variant ->
-        val capName = variant.name.replaceFirstChar { it.uppercase() }
-        val apkDir = layout.buildDirectory.dir("outputs/apk/${variant.name}")
-        val renameTask = tasks.register("rename${capName}Apk") {
-            dependsOn("package${capName}")
-            doLast {
-                val dir = apkDir.get().asFile
-                val apk = dir.listFiles { f -> f.isFile && f.extension == "apk" }
-                    ?.firstOrNull() ?: return@doLast
-                val target = dir.resolve("OhMyMeme-Android-$appVersionName.apk")
-                if (!apk.name.equals(target.name)) {
-                    apk.renameTo(target)
-                }
-            }
-        }
-        tasks.configureEach {
-            if (name == "assemble${capName}") {
-                dependsOn(renameTask)
-            }
-        }
     }
 }
 

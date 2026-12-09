@@ -1,36 +1,35 @@
-name: Build
+name: Android
 
 on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  build-apk:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Make gradlew executable
-        run: chmod +x ./gradlew
-      - name: Decode signing keystore
-        shell: bash
+      - name: Install Android SDK
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Build, lint and test
+        run: bash gradlew :app:assembleDebug :app:lintDebug :app:testDebugUnitTest --stacktrace
+      - name: Verify and name test APK
         run: |
-          mkdir -p keystore
-          echo "${{ secrets.SIGNING_KEYSTORE_BASE64 }}" | base64 -d > keystore/ohmymeme-release.jks
-      - name: Build Release APK
-        run: ./gradlew :app:assembleRelease
-        env:
-          KEYSTORE_PATH: ${{ github.workspace }}/keystore/ohmymeme-release.jks
-          KEYSTORE_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          KEYSTORE_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
-          KEYSTORE_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify app/build/outputs/apk/debug/app-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk MemeBridge-Android-debug.apk
+      - uses: actions/upload-artifact@v4
         with:
-          name: OhMyMeme-Android-release
-          path: app/build/outputs/apk/release/*.apk
+          name: MemeBridge-Android-debug
+          path: MemeBridge-Android-debug.apk
+          if-no-files-found: error

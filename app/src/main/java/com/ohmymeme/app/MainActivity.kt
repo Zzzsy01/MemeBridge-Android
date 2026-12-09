@@ -187,7 +187,6 @@ class MainActivity : AppCompatActivity() {
         autoSyncIfConfigured()
         startCloudDirect()
         autoUpdateIfDue()
-        handleIncomingIntent(intent)
         executor.execute {
             StoragePaths.applyGalleryVisibility(applicationContext)
             Thumbnailer.migrateLegacy(applicationContext)
@@ -297,26 +296,6 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) {
             toast(getString(R.string.update_no_url))
         }
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        handleIncomingIntent(intent)
-    }
-
-    @Suppress("DEPRECATION")
-    private fun handleIncomingIntent(intent: Intent) {
-        if (intent.action != Intent.ACTION_SEND && intent.action != Intent.ACTION_SEND_MULTIPLE) return
-        val uris = mutableListOf<Uri>()
-        when (intent.action) {
-            Intent.ACTION_SEND -> intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)?.let { uris.add(it) }
-            Intent.ACTION_SEND_MULTIPLE -> {
-                intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)?.let { uris.addAll(it) }
-            }
-        }
-        if (uris.isEmpty()) return
-        doImport(uris)
     }
 
     private fun autoSyncIfConfigured() {
@@ -604,8 +583,15 @@ class MainActivity : AppCompatActivity() {
         migrationWaitDialog = null
     }
 
+    private var shareImportRevision = ShareImportActivity.revision.get()
+
     override fun onResume() {
         super.onResume()
+        val importedRevision = ShareImportActivity.revision.get()
+        if (shareImportRevision != importedRevision) {
+            shareImportRevision = importedRevision
+            reloadData()
+        }
         syncTransferHandler.postDelayed(syncTransferPolling, 600)
         if (StorageMigrator.isMigrating()) showMigrationWait() else dismissMigrationWait()
     }
@@ -1448,6 +1434,7 @@ class MainActivity : AppCompatActivity() {
             activeCollectionId != null && activeCollectionId!! > 0
         popup.menu.findItem(R.id.act_remove_recent).isVisible =
             activeCollectionId == COLLECTION_RECENT
+        popup.menu.findItem(R.id.act_export_album).isVisible = android.os.Build.VERSION.SDK_INT >= 29
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 R.id.act_rename -> promptRename(meme)
@@ -1457,6 +1444,7 @@ class MainActivity : AppCompatActivity() {
                 R.id.act_add_subgroup -> promptAddToSubgroup(meme)
                 R.id.act_remove_collection -> removeFromCollection(meme)
                 R.id.act_remove_recent -> removeFromRecent(meme)
+                R.id.act_export_album -> if (android.os.Build.VERSION.SDK_INT >= 29) exportToAlbum(meme)
                 R.id.act_delete -> confirmDelete(meme)
             }
             true
@@ -1718,6 +1706,40 @@ class MainActivity : AppCompatActivity() {
     private fun currentGridAdapter(): MemeGridAdapter? =
         findViewById<RecyclerView>(R.id.rv_memes).adapter as? MemeGridAdapter
 
+    @androidx.annotation.RequiresApi(29)
+    private fun exportToAlbum(meme: Meme) {
+        executor.execute {
+            val resolver = contentResolver
+            var pending: Uri? = null
+            try {
+                val source = checkNotNull(Thumbnailer.findMemeFile(this, meme.filename))
+                val values = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, meme.filename)
+                    put(android.provider.MediaStore.MediaColumns.MIME_TYPE, meme.mimeType.replace("image/jpg", "image/jpeg"))
+                    put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/MemeBridge")
+                    put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
+                }
+                val target = checkNotNull(resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values))
+                pending = target
+                checkNotNull(resolver.openOutputStream(target)).use { output ->
+                    source.openInputStream().use { it.copyTo(output) }
+                }
+                values.clear()
+                values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
+                check(resolver.update(target, values, null, null) == 1)
+                runOnUiThread { toast(getString(R.string.export_album_done)) }
+            } catch (e: Exception) {
+                pending?.let { uri ->
+                    runCatching { resolver.delete(uri, null, null) }.onFailure {
+                        android.util.Log.w(TAG, "Album export cleanup failed", it)
+                    }
+                }
+                android.util.Log.w(TAG, "Album export failed", e)
+                runOnUiThread { toast(getString(R.string.export_album_failed)) }
+            }
+        }
+    }
+
     private fun shareMeme(meme: Meme) {
         executor.execute {
             val file = Thumbnailer.findMemeFile(this, meme.filename)
@@ -1956,10 +1978,7 @@ class MainActivity : AppCompatActivity() {
             val result = MemeImporter.importUris(this, uris)
             Thumbnailer.clearMissing()
             runOnUiThread {
-                var msg = getString(R.string.import_done, result.imported)
-                if (result.rejected > 0) msg += getString(R.string.import_rejected, result.rejected)
-                if (result.errors.isNotEmpty()) msg += getString(R.string.import_errors, result.errors.size)
-                toast(msg)
+                toast(result.summary(this))
                 reloadData()
             }
         }
@@ -2121,10 +2140,7 @@ class MainActivity : AppCompatActivity() {
             }
             runOnUiThread {
                 ui.dismiss()
-                var msg = getString(R.string.import_done, result.imported)
-                if (result.rejected > 0) msg += getString(R.string.import_rejected, result.rejected)
-                if (result.errors.isNotEmpty()) msg += getString(R.string.import_errors, result.errors.size)
-                toast(msg)
+                toast(result.summary(this))
                 reloadData()
             }
         }

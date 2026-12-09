@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "OhMyMeme"
+rootProject.name = "MemeBridge-Android"
 include(":app")

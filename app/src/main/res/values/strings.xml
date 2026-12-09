@@ -1,5 +1,12 @@
 <resources>
-    <string name="app_name">OhMyMeme</string>
+    <string name="app_name">MemeBridge</string>
+    <string name="share_import_label">收藏到 MemeBridge</string>
+    <string name="share_import_saving">正在收藏图片…</string>
+    <string name="share_import_empty">分享中没有可读取的图片，请保存后从相册导入</string>
+    <string name="import_duplicates">，重复 %1$d 个</string>
+    <string name="ctx_export_album">保存原文件到相册</string>
+    <string name="export_album_done">已保存到相册的 MemeBridge 文件夹</string>
+    <string name="export_album_failed">保存到相册失败</string>
     <string name="search_hint">搜索表情包...</string>
     <string name="transfer_in_progress">云端传输进行中</string>
     <string name="sort_order_manifest">manifest 排序（点击切换反向）</string>
@@ -39,7 +46,7 @@
     <string name="storage_pick_failed">所选位置不可用，已使用默认位置</string>
     <string name="storage_pick_not_writable">所选位置无法写入，请选择应用可访问的目录</string>
     <string name="import_done">已导入 %1$d 个表情包</string>
-    <string name="import_rejected">，跳过 %1$d 个（重复或超限）</string>
+    <string name="import_rejected">，跳过 %1$d 个（格式不支持或超限）</string>
     <string name="import_errors">，失败 %1$d 个</string>
     <string name="scan_done">缓存扫描完成，新增 %1$d 个</string>
     <string name="empty_title">还没有表情包</string>
@@ -115,7 +122,7 @@
     <string name="rename_failed">重命名失败</string>
     <string name="input_empty">名称不能为空</string>
 
-    <string name="settings_title">OhMyMeme 设置</string>
+    <string name="settings_title">MemeBridge 设置</string>
     <string name="back">返回</string>
     <string name="gif_section">动图</string>
     <string name="gif_auto_play">动图自动播放</string>
@@ -258,7 +265,7 @@
     <string name="restore_confirm_title">恢复备份</string>
     <string name="restore_confirm">将覆盖当前表情库、配置与图片文件，确定继续？</string>
     <string name="guide_step">第 %1$d 步 / 共 %2$d 步</string>
-    <string name="guide_welcome_title">欢迎使用 OhMyMeme</string>
+    <string name="guide_welcome_title">欢迎使用 MemeBridge</string>
     <string name="guide_welcome_desc">接下来 4 步完成基础配置，全部选项随时可在设置页修改。</string>
     <string name="guide_storage_title">存储位置</string>
     <string name="guide_storage_desc">选择表情原图与缩略图的存放目录。不确定就用默认位置。</string>
@@ -363,10 +370,10 @@
     <string name="storage_move_failed">存储位置修改失败</string>
 
     <string name="qs_tile_title">快捷开关</string>
-    <string name="tile_label">OhMyMeme</string>
+    <string name="tile_label">MemeBridge</string>
     <string name="btn_add_qs_tile">添加到控制中心</string>
-    <string name="qs_tile_add_hint">添加后可在通知栏控制中心一键打开 OhMyMeme</string>
-    <string name="qs_tile_add_instructions">1. 下拉通知栏两次\n2. 点击快捷设置右下角的「编辑」（铅笔）图标\n3. 在可用磁贴中找到「OhMyMeme」，按住拖到上方网格\n4. 完成后点击磁贴即可一键打开程序\n\n长按磁贴可移动或移除。</string>
+    <string name="qs_tile_add_hint">添加后可在通知栏控制中心一键打开 MemeBridge</string>
+    <string name="qs_tile_add_instructions">1. 下拉通知栏两次\n2. 点击快捷设置右下角的「编辑」（铅笔）图标\n3. 在可用磁贴中找到「MemeBridge」，按住拖到上方网格\n4. 完成后点击磁贴即可一键打开程序\n\n长按磁贴可移动或移除。</string>
 
     <string name="action_meme_menu">更多操作</string>
     <string name="drag_file_missing">文件缺失</string>
