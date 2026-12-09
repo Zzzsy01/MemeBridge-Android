@@ -354,3 +354,5 @@ Android/data/com.ohmymeme.app/
 ## MemeBridge 的开发入口
 
 应用 ID 为 `io.github.zzzsy01.memebridge`。以 `CONTRIBUTING.md` 的独立签名配置和 `docs/ARCHITECTURE.md` 的分支增量为准。系统分享走 `ShareImportActivity`，相册导出走 MediaStore。修改后运行构建、Lint 与单测，并按 `docs/COMPATIBILITY.md` 验证真实客户端。上文的上游地址保留用于对照。
+
+MemeInputService 仅使用编辑器声明的格式并在显式触发后提交图片，必须避免访问编辑器文本。QuickBubbleActivity 使用 Android 画中画提供可撤回的悬浮入口。QQ 缓存筛选与预览测试需使用自有数据和已授权的缓存路径。

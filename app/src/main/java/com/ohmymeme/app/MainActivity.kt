@@ -1871,10 +1871,14 @@ class MainActivity : AppCompatActivity() {
     private fun showMoreActionsMenu(anchor: View) {
         val popup = PopupMenu(this, anchor)
         popup.menuInflater.inflate(R.menu.menu_more_actions, popup.menu)
+        popup.menu.findItem(R.id.act_quick_bubble).isVisible =
+            packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 R.id.act_sync_push -> quickSync(isUpload = true)
                 R.id.act_sync_pull -> quickSync(isUpload = false)
+                R.id.act_quick_bubble -> startActivity(Intent(this, QuickBubbleActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             true
         }
@@ -2028,6 +2032,7 @@ class MainActivity : AppCompatActivity() {
         val search = view.findViewById<EditText>(R.id.qq_search)
         val selCount = view.findViewById<TextView>(R.id.qq_sel_count)
         val selAll = view.findViewById<TextView>(R.id.qq_sel_all)
+        val hideImported = view.findViewById<android.widget.CheckBox>(R.id.qq_hide_imported)
 
         val grouped = linkedMapOf<String, MutableList<QqCacheImporter.Entry>>()
         for (e in entries) grouped.getOrPut(QqCacheImporter.dirLabel(e)) { mutableListOf() }.add(e)
@@ -2036,6 +2041,10 @@ class MainActivity : AppCompatActivity() {
         var currentDir = dirNames.first()
         var query = ""
         var fileItems: List<QqCacheImporter.Entry> = emptyList()
+        var importedPaths: Set<String>? = null
+        val dismissed = java.util.concurrent.atomic.AtomicBoolean()
+
+        fun hiddenPaths(): Set<String> = if (hideImported.isChecked) importedPaths.orEmpty() else emptySet()
 
         val dirAdapter = ArrayAdapter(this, android.R.layout.simple_list_item_activated_1, mutableListOf<String>())
         val fileAdapter = ArrayAdapter(this, android.R.layout.simple_list_item_multiple_choice, mutableListOf<String>())
@@ -2045,7 +2054,7 @@ class MainActivity : AppCompatActivity() {
         fun updateCounters() {
             selCount.text = getString(R.string.qq_sel_count, checked.size)
             selAll.text =
-                if (checked.size < entries.size) getString(R.string.qq_select_all)
+                if (checked.size < entries.size - hiddenPaths().size) getString(R.string.qq_select_all)
                 else getString(R.string.qq_clear_sel)
             dirAdapter.clear()
             dirAdapter.addAll(dirNames.map { dir ->
@@ -2057,11 +2066,13 @@ class MainActivity : AppCompatActivity() {
         }
 
         fun renderFiles() {
-            fileItems = if (query.isEmpty()) {
+            val matching = if (query.isEmpty()) {
                 grouped[currentDir].orEmpty()
             } else {
                 entries.filter { it.path.substringAfterLast('/').contains(query, ignoreCase = true) }
             }
+            val hidden = hiddenPaths()
+            fileItems = matching.filterNot { it.path in hidden }
             fileAdapter.clear()
             fileAdapter.addAll(fileItems.map {
                 if (query.isEmpty()) QqCacheImporter.fileNameLabel(it)
@@ -2084,6 +2095,48 @@ class MainActivity : AppCompatActivity() {
                 updateCounters()
             }
         }
+        listFiles.setOnItemLongClickListener { _, _, pos, _ ->
+            fileItems.getOrNull(pos)?.let { previewQqImage(it) }
+            true
+        }
+        hideImported.setOnCheckedChangeListener { _, enabled ->
+            if (!enabled || importedPaths != null) {
+                checked.removeAll(hiddenPaths())
+                renderFiles()
+                return@setOnCheckedChangeListener
+            }
+            hideImported.isEnabled = false
+            hideImported.setText(R.string.qq_filter_loading)
+            syncExecutor.execute {
+                val found = mutableSetOf<String>()
+                var unreadable = 0
+                for (entry in entries) {
+                    if (dismissed.get()) return@execute
+                    if (entry.size > MemeImporter.MAX_BYTES) continue
+                    try {
+                        val bytes = ShizukuBridge.readFile(entry.path, MemeImporter.MAX_BYTES)
+                        if (bytes == null) {
+                            unreadable++
+                        } else {
+                            val hash = bytes.inputStream().use(FileUtils::sha256)
+                            if (MemeDb.get(this).getByHash(hash) != null) found.add(entry.path)
+                        }
+                    } catch (e: Exception) {
+                        android.util.Log.w(TAG, "Could not check QQ image", e)
+                        unreadable++
+                    }
+                }
+                runOnUiThread {
+                    if (!view.isAttachedToWindow) return@runOnUiThread
+                    importedPaths = found
+                    checked.removeAll(found)
+                    hideImported.isEnabled = true
+                    hideImported.setText(R.string.qq_hide_imported)
+                    if (unreadable > 0) toast(getString(R.string.qq_filter_failed, unreadable))
+                    renderFiles()
+                }
+            }
+        }
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -2093,9 +2146,10 @@ class MainActivity : AppCompatActivity() {
             }
         })
         selAll.setOnClickListener {
-            if (checked.size < entries.size) {
+            val hidden = hiddenPaths()
+            if (checked.size < entries.size - hidden.size) {
                 checked.clear()
-                entries.forEach { checked.add(it.path) }
+                entries.filterNot { it.path in hidden }.forEach { checked.add(it.path) }
             } else {
                 checked.clear()
             }
@@ -2120,7 +2174,55 @@ class MainActivity : AppCompatActivity() {
                 else launchQqExport(picked)
             }
             .setNegativeButton(getString(R.string.cancel), null)
+            .setOnDismissListener { dismissed.set(true) }
             .show()
+    }
+
+    private fun previewQqImage(entry: QqCacheImporter.Entry) {
+        if (entry.size > MemeImporter.MAX_BYTES) {
+            toast(getString(R.string.qq_preview_failed))
+            return
+        }
+        val pending = AlertDialog.Builder(this)
+            .setMessage(R.string.qq_preview_loading)
+            .show()
+        syncExecutor.execute {
+            val drawable = try {
+                val bytes = checkNotNull(ShizukuBridge.readFile(entry.path, MemeImporter.MAX_BYTES))
+                val source = android.graphics.ImageDecoder.createSource(java.nio.ByteBuffer.wrap(bytes))
+                android.graphics.ImageDecoder.decodeDrawable(source) { decoder, info, _ ->
+                    val size = info.size
+                    val sample = ((maxOf(size.width, size.height) + 511) / 512).coerceAtLeast(1)
+                    decoder.setTargetSampleSize(sample)
+                }
+            } catch (e: Exception) {
+                android.util.Log.w(TAG, "QQ preview failed", e)
+                null
+            }
+            runOnUiThread {
+                if (!pending.isShowing || isFinishing || isDestroyed) return@runOnUiThread
+                pending.dismiss()
+                if (drawable == null) {
+                    toast(getString(R.string.qq_preview_failed))
+                    return@runOnUiThread
+                }
+                val animated = drawable as? android.graphics.drawable.AnimatedImageDrawable
+                val image = android.widget.ImageView(this).apply {
+                    adjustViewBounds = true
+                    maxHeight = resources.displayMetrics.heightPixels / 2
+                    setImageDrawable(drawable)
+                    contentDescription = entry.path.substringAfterLast('/')
+                }
+                AlertDialog.Builder(this)
+                    .setTitle(if (animated == null) R.string.qq_preview_static else R.string.qq_preview_animated)
+                    .setView(image)
+                    .setPositiveButton(R.string.qq_preview_save) { _, _ -> runQqImport(listOf(entry)) }
+                    .setNegativeButton(R.string.cancel, null)
+                    .setOnDismissListener { animated?.stop() }
+                    .show()
+                animated?.start()
+            }
+        }
     }
 
     private fun runQqImport(entries: List<QqCacheImporter.Entry>) {

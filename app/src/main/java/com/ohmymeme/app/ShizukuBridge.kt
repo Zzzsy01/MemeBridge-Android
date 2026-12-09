@@ -52,11 +52,12 @@ object ShizukuBridge {
     }
 
     /** 读取远程文件字节；文件不存在/无权限/进程失败返回 null */
-    fun readFile(path: String): ByteArray? {
+    fun readFile(path: String, maxBytes: Int): ByteArray? {
         val process = start(arrayOf("cat", path)) ?: return null
         return try {
             val drain = drainStderr(process)
-            val bytes = process.inputStream.use { it.readBytes() }
+            val bytes = process.inputStream.use { MemeImporter.readBounded(it, maxBytes) }
+                ?: return null
             val code = process.waitFor()
             joinDrain(drain)
             if (code != 0) null else bytes

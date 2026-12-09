@@ -165,13 +165,13 @@ object MemeImporter {
         }
     }
 
-    private fun readBounded(stream: InputStream): ByteArray? {
+    internal fun readBounded(stream: InputStream, maxBytes: Int = MAX_BYTES): ByteArray? {
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
         val output = ByteArrayOutputStream()
         while (true) {
             val count = stream.read(buffer)
             if (count < 0) return output.toByteArray()
-            if (output.size() + count > MAX_BYTES) return null
+            if (output.size() + count > maxBytes) return null
             output.write(buffer, 0, count)
         }
     }

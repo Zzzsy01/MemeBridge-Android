@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item
+        android:id="@+id/act_quick_bubble"
+        android:title="@string/quick_bubble_open" />
+    <item
         android:id="@+id/act_sync_push"
         android:title="@string/btn_sync_push" />
     <item

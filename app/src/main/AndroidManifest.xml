@@ -53,6 +53,16 @@
             android:exported="false" />
 
         <activity
+            android:name=".QuickBubbleActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="${applicationId}.quickbubble" />
+
+        <activity
             android:name=".SetupGuideActivity"
             android:exported="false" />
 
@@ -74,6 +84,17 @@
             <meta-data
                 android:name="android.service.quicksettings"
                 android:resource="@xml/quick_settings_tile" />
+        </service>
+
+        <service
+            android:name=".MemeInputService"
+            android:exported="true"
+            android:label="@string/meme_ime_label"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/meme_input_method" />
         </service>
 
         <provider

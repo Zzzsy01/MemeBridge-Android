@@ -158,6 +158,7 @@ object QqCacheImporter {
     ): MemeImporter.ImportResult {
         var imported = 0
         var rejected = 0
+        var duplicates = 0
         val errors = mutableListOf<String>()
         for (entry in entries) {
             val name = entry.path.substringAfterLast('/')
@@ -167,7 +168,7 @@ object QqCacheImporter {
                     report(0, name)
                     continue
                 }
-                val bytes = ShizukuBridge.readFile(entry.path)
+                val bytes = ShizukuBridge.readFile(entry.path, MemeImporter.MAX_BYTES)
                 if (bytes == null) {
                     errors.add(name)
                     report(entry.size, name)
@@ -175,7 +176,7 @@ object QqCacheImporter {
                 }
                 when (MemeImporter.importBytes(context, bytes, name)) {
                     MemeImporter.ImportOutcome.IMPORTED -> imported++
-                    MemeImporter.ImportOutcome.DUPLICATE,
+                    MemeImporter.ImportOutcome.DUPLICATE -> duplicates++
                     MemeImporter.ImportOutcome.OVER_LIMIT,
                     MemeImporter.ImportOutcome.INVALID -> rejected++
                     MemeImporter.ImportOutcome.FAILED -> errors.add(name)
@@ -187,7 +188,7 @@ object QqCacheImporter {
             }
         }
         Log.d(TAG, "import finished, imported=$imported rejected=$rejected errors=${errors.size}")
-        return MemeImporter.ImportResult(imported, rejected, errors)
+        return MemeImporter.ImportResult(imported, rejected, errors, duplicates)
     }
 
     /** 转存所选文件到 SAF 目录（按魔数补正扩展名），返回 Pair<成功, 失败> */
@@ -209,7 +210,7 @@ object QqCacheImporter {
                     report(0, name)
                     continue
                 }
-                val bytes = ShizukuBridge.readFile(entry.path)
+                val bytes = ShizukuBridge.readFile(entry.path, EXPORT_MAX_BYTES.toInt())
                 if (bytes == null || bytes.isEmpty()) {
                     failed++
                     report(0, name)

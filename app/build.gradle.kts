@@ -1,6 +1,6 @@
 import java.util.Properties
 
-val appVersionName = "0.1.0-alpha.1"
+val appVersionName = "0.1.0-alpha.2"
 
 val keystoreProps = Properties().apply {
     val f = rootProject.file("keystore.properties")
@@ -32,7 +32,7 @@ android {
         applicationId = "io.github.zzzsy01.memebridge"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
+        versionCode = 2
         versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

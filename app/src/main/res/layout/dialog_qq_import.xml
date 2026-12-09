@@ -23,9 +23,17 @@
         android:textColorHint="@color/muted"
         android:textSize="14sp" />
 
+    <CheckBox
+        android:id="@+id/qq_hide_imported"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/qq_hide_imported"
+        android:textColor="@color/fg" />
+
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="360dp"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:layout_marginTop="12dp"
         android:orientation="horizontal">
 
@@ -79,7 +87,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="@string/qq_col_files"
+                    android:text="@string/qq_col_files_preview"
                     android:textColor="@color/fg_secondary"
                     android:textSize="12sp"
                     android:textStyle="bold" />
