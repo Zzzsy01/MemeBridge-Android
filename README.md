@@ -14,7 +14,7 @@ MemeBridge 是 OhMyMeme 的非官方衍生项目。它将自己保存的静态�
 
 基于 [OhMyMeme-Android](https://github.com/OhMyMeme/OhMyMeme-Android)，感谢上游作者及贡献者。保留 [GPL-3.0](LICENSE) 和上游提交历史。
 
-## 下一版快捷发送功能
+## v0.1.0-alpha.2 快捷发送功能
 
 Android 主界面「更多」可主动打开系统画中画悬浮入口。点击画中画操作可回到表情库，关闭窗口即可停用。系统不显示画中画时仍可用快捷设置磁贴。
 
