@@ -13,8 +13,8 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputContentInfo
 import android.view.inputmethod.InputMethodManager
-import android.widget.AdapterView
 import android.widget.AbsListView
+import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.BaseAdapter
 import android.widget.Button
@@ -34,7 +34,7 @@ class MemeInputService : InputMethodService() {
     private lateinit var share: Button
     private lateinit var grid: GridView
     private var items = emptyList<Meme>()
-    private var favorites = false
+    private var listMode = ListMode.ALL
     private var contentTarget = 0
     private var queryGeneration = 0
     private var fallback: Meme? = null
@@ -51,11 +51,17 @@ class MemeInputService : InputMethodService() {
             minWidth = 0
             setOnClickListener { action() }
         }
-        actions.addView(button(R.string.meme_ime_recent) { selectList(false) })
-        actions.addView(button(R.string.meme_ime_favorites) { selectList(true) })
-        actions.addView(button(R.string.meme_ime_switch) {
-            if (!switchToPreviousInputMethod()) getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
-        })
+        val navigation = listOf(
+            button(R.string.meme_ime_all) { selectList(ListMode.ALL) },
+            button(R.string.meme_ime_recent) { selectList(ListMode.RECENT) },
+            button(R.string.meme_ime_favorites) { selectList(ListMode.FAVORITES) },
+            button(R.string.meme_ime_switch) {
+                if (!switchToPreviousInputMethod()) {
+                    getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
+                }
+            }
+        )
+        navigation.forEach { actions.addView(it, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)) }
         panel.addView(actions)
         picker = Spinner(this).also { panel.addView(it) }
         picker.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -97,7 +103,7 @@ class MemeInputService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         contentTarget++
-        selectList(false)
+        selectList(listMode)
         val target = contentTarget
         worker.execute {
             val tags = runCatching { MemeDb.get(this).getAllTags() }.getOrElse {
@@ -127,22 +133,22 @@ class MemeInputService : InputMethodService() {
         super.onDestroy()
     }
 
-    private fun selectList(favoriteList: Boolean) {
-        favorites = favoriteList
+    private fun selectList(mode: ListMode) {
+        listMode = mode
         picker.setSelection(0)
         showItems(null)
     }
 
     private fun showItems(tag: String?) {
         val generation = ++queryGeneration
-        val favoritesOnly = favorites
+        val mode = listMode
         worker.execute {
             val loaded = runCatching {
                 val db = MemeDb.get(this)
                 when {
                     tag != null -> db.search(tags = listOf(tag), limit = 80)
-                    favoritesOnly -> db.search(favoriteOnly = true, limit = 80)
-                    else -> db.getRecent(80)
+                    mode == ListMode.RECENT -> db.getRecent(80)
+                    else -> db.search(favoriteOnly = mode == ListMode.FAVORITES, limit = 80)
                 }
             }
             grid.post {
@@ -269,6 +275,8 @@ class MemeInputService : InputMethodService() {
             return image
         }
     }
+
+    private enum class ListMode { ALL, RECENT, FAVORITES }
 
     private companion object {
         const val TAG = "MemeBridge/IME"

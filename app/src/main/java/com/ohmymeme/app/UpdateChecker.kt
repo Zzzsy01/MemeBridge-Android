@@ -55,7 +55,7 @@ object UpdateChecker {
     )
 
     fun parseVersion(v: String): List<Int> {
-        val parts = v.trim().trimStart('v', 'V').split(".")
+        val parts = v.trim().trimStart('v', 'V').substringBefore('-').substringBefore('+').split(".")
         return parts.mapNotNull { it.toIntOrNull() }
     }
 
@@ -70,10 +70,11 @@ object UpdateChecker {
         }
         val (tag, url) = parsed
         val latest = tag.trimStart('v', 'V')
+        val order = compareVersions(parseVersion(latest), current)
         return UpdateInfo(
             latest = latest,
             downloadUrl = url,
-            hasUpdate = compareVersions(parseVersion(latest), current) > 0,
+            hasUpdate = order > 0 || (order == 0 && '-' in currentVersion && '-' !in latest),
             error = ""
         )
     }

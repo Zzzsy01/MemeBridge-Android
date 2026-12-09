@@ -20,6 +20,8 @@ jobs:
         with:
           packages: 'platforms;android-36 build-tools;36.0.0 platform-tools'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Fetch the upstream release for coexistence testing
+        run: curl -fL --retry 3 -o "$RUNNER_TEMP/upstream.apk" https://github.com/OhMyMeme/OhMyMeme-Android/releases/download/0.7.0/OhMyMeme-Android-0.7.0.apk
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -31,7 +33,7 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: bash gradlew :app:connectedDebugAndroidTest --stacktrace
+          script: adb install "$RUNNER_TEMP/upstream.apk" && bash gradlew :app:connectedDebugAndroidTest --stacktrace && adb shell pm path com.ohmymeme.app && adb shell pm path io.github.zzzsy01.memebridge
       - uses: actions/upload-artifact@v4
         if: always()
         with:

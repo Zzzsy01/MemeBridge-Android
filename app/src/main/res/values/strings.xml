@@ -17,6 +17,7 @@
     <string name="export_album_done">已保存到相册的 MemeBridge 文件夹</string>
     <string name="export_album_failed">保存到相册失败</string>
     <string name="meme_ime_label">MemeBridge 表情输入法</string>
+    <string name="meme_ime_all">全部</string>
     <string name="meme_ime_recent">最近</string>
     <string name="meme_ime_favorites">收藏</string>
     <string name="meme_ime_all_tags">按标签查找</string>
