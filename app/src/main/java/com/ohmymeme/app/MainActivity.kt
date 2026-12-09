@@ -1440,6 +1440,7 @@ class MainActivity : AppCompatActivity() {
                 R.id.act_rename -> promptRename(meme)
                 R.id.act_favorite -> toggleFavorite(meme)
                 R.id.act_tag -> promptEditTags(meme)
+                R.id.act_source -> promptSource(meme)
                 R.id.act_add_collection -> promptAddCollection(meme)
                 R.id.act_add_subgroup -> promptAddToSubgroup(meme)
                 R.id.act_remove_collection -> removeFromCollection(meme)
@@ -1450,6 +1451,29 @@ class MainActivity : AppCompatActivity() {
             true
         }
         popup.show()
+    }
+
+    private fun promptSource(meme: Meme) {
+        val sources = resources.getStringArray(R.array.source_platforms)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.ctx_set_source)
+            .setItems(sources) { _, index ->
+                val tag = getString(R.string.source_tag, sources[index])
+                executor.execute {
+                    val saved = runCatching { MemeDb.get(this).mergeMemeTags(meme.id, listOf(tag)) }
+                    runOnUiThread {
+                        if (saved.isSuccess) {
+                            toast(getString(R.string.source_saved))
+                            reloadData()
+                        } else {
+                            android.util.Log.w(TAG, "Could not record image source", saved.exceptionOrNull())
+                            toast(getString(R.string.source_save_failed))
+                        }
+                    }
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     private fun promptRename(meme: Meme) {

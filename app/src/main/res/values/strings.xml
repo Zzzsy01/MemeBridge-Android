@@ -29,6 +29,16 @@
     <string name="quick_bubble_open">开启悬浮入口</string>
     <string name="quick_bubble_library">打开表情库</string>
     <string name="quick_bubble_unavailable">画中画不可用，可通过快捷设置磁贴打开 MemeBridge</string>
+    <string name="ctx_set_source">记录来源</string>
+    <string name="source_tag">来源 · %1$s</string>
+    <string name="source_saved">已记录来源</string>
+    <string name="source_save_failed">记录来源失败</string>
+    <string-array name="source_platforms">
+        <item>QQ</item>
+        <item>微信</item>
+        <item>抖音</item>
+        <item>小黑盒</item>
+    </string-array>
     <string name="search_hint">搜索表情包...</string>
     <string name="transfer_in_progress">云端传输进行中</string>
     <string name="sort_order_manifest">manifest 排序（点击切换反向）</string>

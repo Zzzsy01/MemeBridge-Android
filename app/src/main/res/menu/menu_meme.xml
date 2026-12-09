@@ -10,6 +10,9 @@
         android:id="@+id/act_tag"
         android:title="@string/ctx_tag" />
     <item
+        android:id="@+id/act_source"
+        android:title="@string/ctx_set_source" />
+    <item
         android:id="@+id/act_add_collection"
         android:title="@string/ctx_add_collection" />
     <item
