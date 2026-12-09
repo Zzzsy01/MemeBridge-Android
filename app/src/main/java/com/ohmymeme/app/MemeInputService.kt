@@ -14,6 +14,7 @@ import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputContentInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.AdapterView
+import android.widget.AbsListView
 import android.widget.ArrayAdapter
 import android.widget.BaseAdapter
 import android.widget.Button
@@ -254,7 +255,7 @@ class MemeInputService : InputMethodService() {
         override fun getView(position: Int, reused: View?, parent: ViewGroup): View {
             val meme = getItem(position)
             val image = (reused as? ImageView ?: ImageView(this@MemeInputService)).apply {
-                layoutParams = GridView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(62))
+                layoutParams = AbsListView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(62))
                 (drawable as? AnimatedImageDrawable)?.stop()
                 setImageDrawable(null)
                 setPadding(dp(4), dp(4), dp(4), dp(4))
